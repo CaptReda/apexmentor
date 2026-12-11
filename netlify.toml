@@ -1,0 +1,19 @@
+# Netlify hosting. The Next.js runtime is detected and installed automatically.
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# Scheduled briefings live in netlify/functions/briefing-*.mts (UTC schedules).
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"
+    Service-Worker-Allowed = "/"
+
+# Pin Netlify's Next.js runtime so local `netlify serve` and cloud builds match.
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

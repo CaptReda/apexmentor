@@ -49,11 +49,11 @@ Without Supabase your data stays on one device. With it, every device syncs, and
 
 Every table has Row Level Security on with no policies, so the public anon key cannot read anything.
 
-## 3. Deploy to Vercel
+## 3. Deploy to Netlify
 
 1. Push this folder to a GitHub repository (private is fine).
-2. At https://vercel.com/new, import the repository. The framework preset auto-detects **Next.js**, so leave the build settings alone.
-3. Before the first deploy, open **Environment Variables** and add the keys you need. The full list, with comments, is in [`.env.example`](.env.example).
+2. At https://app.netlify.com/start, choose **GitHub** and pick the repository. [`netlify.toml`](netlify.toml) already sets the build command, the publish folder and Netlify's Next.js runtime, so leave the build settings alone.
+3. Before the first deploy, click **Add environment variables → Import from a .env file** and paste the keys you need. The full list, with comments, is in [`.env.example`](.env.example).
 
    | Variable | Needed for |
    | --- | --- |
@@ -64,7 +64,9 @@ Every table has Row Level Security on with no policies, so the public anon key c
    | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Push notifications |
    | `CRON_SECRET` | Scheduled briefings |
 
-4. Click **Deploy**. Open the URL, enter your access key once, and you're in.
+4. Click **Deploy**. Open the `*.netlify.app` URL, enter your access key once, and you're in.
+
+> **Vercel works too.** [`vercel.json`](vercel.json) holds the equivalent cron config, so importing the repo at https://vercel.com/new also works. Some networks block `*.vercel.app`, which is why Netlify is the default here.
 
 > **Set `APEX_ACCESS_KEY`.** Without it, anyone who finds your URL can read your dashboard and spend your Gemini quota. Generate one with `openssl rand -base64 32`.
 
@@ -75,16 +77,16 @@ Every table has Row Level Security on with no policies, so the public anon key c
    npx web-push generate-vapid-keys
    ```
 2. Put the public key in `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, the private key in `VAPID_PRIVATE_KEY`, and set `VAPID_SUBJECT=mailto:you@yourdomain`. Redeploy, because `NEXT_PUBLIC_*` values are baked in at build time.
-3. Set `CRON_SECRET` to any random string (`openssl rand -hex 24`). Vercel sends it automatically to the cron routes defined in [`vercel.json`](vercel.json).
+3. Set `CRON_SECRET` to any random string (`openssl rand -hex 24`). The Netlify scheduled functions in [`netlify/functions/`](netlify/functions) send it to `/api/cron/briefing`. On Vercel, Vercel Cron sends it for the routes in [`vercel.json`](vercel.json).
 4. The schedules are in UTC:
    - `0 12 * * *`: 7:00 AM Eastern morning directive.
    - `0 1 * * *`: 8:00 PM Eastern evening audit.
 
-   Edit `vercel.json` for your timezone. Use https://crontab.guru to convert.
+   To change them, edit `config.schedule` in `netlify/functions/briefing-*.mts` (or `vercel.json` on Vercel). Use https://crontab.guru to convert. Scheduled functions run only on the published production deploy.
 
 ## 4. Install on your iPhone
 
-1. Open your Vercel URL in **Safari**.
+1. Open your Netlify URL in **Safari**.
 2. Tap **Share → Add to Home Screen → Add**.
 3. Launch **APEX** from the Home Screen. It runs full-screen, without Safari chrome.
 4. Go to **Settings → Notifications → Enable daily briefings** and allow notifications. iOS only allows web push for Home Screen apps on iOS 16.4 or later, so this must be done from the installed app.
@@ -150,7 +152,7 @@ app/
     mentor/tools           executes a mentor tool call, persists the diff
     push/subscribe         save/remove a device's push subscription
     push/send-now          send the current briefing to every device
-    cron/briefing          Vercel Cron: morning directive / evening nudge
+    cron/briefing          scheduled briefing: morning directive / evening nudge
 lib/
   types.ts  seed.ts  dates.ts  horizons.ts
   pace.ts                  progress formulas, pace engine, floors, streaks
@@ -164,6 +166,7 @@ lib/
   client/audio.ts          mic capture (16 kHz PCM worklet) + 24 kHz playback
   server/                  Supabase, auth, push, validation (server-only)
 public/sw.js               offline shell + push handler
+netlify/functions/         scheduled briefings (Netlify)
 supabase/migrations/       SQL schema
 ```
 
@@ -188,7 +191,7 @@ npm run icons      # regenerate public/icons from scripts/generate-icons.mjs
 
 ## Troubleshooting
 
-- **Header shows "Local" on Vercel.** `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` are missing or wrong. **Settings → Integrations** shows the exact error.
+- **Header shows "Local" when deployed.** `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` are missing or wrong. **Settings → Integrations** shows the exact error.
 - **"Voice mentor not configured".** `GEMINI_API_KEY` isn't set in the environment that's running. Redeploy after adding it.
 - **The mentor connects, then drops immediately.** The model id is probably wrong. See *About the model name* above.
 - **No sound on iPhone.** Turn off the ring/silent switch, or raise the volume once the call is live. The audio session is set to play-and-record.

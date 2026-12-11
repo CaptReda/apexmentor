@@ -1,0 +1,56 @@
+import { GoogleGenAI, Modality, type FunctionDeclaration, type LiveConnectConfig } from "@google/genai";
+import { buildSystemInstruction } from "@/lib/mentor-context";
+import { guard } from "@/lib/server/auth";
+import { parseClientState, parseToday } from "@/lib/server/validate";
+import { MENTOR_TOOL_DECLARATIONS } from "@/lib/tools";
+
+// Mints a single-use, short-lived Gemini Live ephemeral token whose session
+// config (system instruction with your live dashboard, tools, voice) is LOCKED
+// server-side. The long-lived GEMINI_API_KEY never reaches the browser.
+
+const VOICES = new Set(["Orus", "Charon", "Fenrir", "Puck", "Kore", "Aoede", "Leda", "Zephyr"]);
+
+export async function POST(req: Request) {
+  const denied = guard(req);
+  if (denied) return denied;
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) return Response.json({ error: "GEMINI_API_KEY is not configured on the server." }, { status: 503 });
+
+  const body = (await req.json().catch(() => null)) as { state?: unknown; today?: unknown; sparring?: unknown } | null;
+  const state = parseClientState(body?.state);
+  const today = parseToday(body?.today);
+  if (!state || !today) return Response.json({ error: "Invalid state payload" }, { status: 400 });
+
+  const model = process.env.GEMINI_LIVE_MODEL || "gemini-3.8-live";
+  const voiceName = VOICES.has(state.settings.mentorVoice) ? state.settings.mentorVoice : process.env.GEMINI_VOICE || "Orus";
+  const sparring = body?.sparring === true;
+
+  const config: LiveConnectConfig = {
+    responseModalities: [Modality.AUDIO],
+    systemInstruction: buildSystemInstruction(state, today, { sparring }),
+    tools: [{ functionDeclarations: MENTOR_TOOL_DECLARATIONS as unknown as FunctionDeclaration[] }],
+    speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
+    inputAudioTranscription: {},
+    outputAudioTranscription: {},
+    contextWindowCompression: { slidingWindow: {} },
+  };
+
+  try {
+    const ai = new GoogleGenAI({ apiKey, httpOptions: { apiVersion: "v1alpha" } });
+    const now = Date.now();
+    const expireTime = new Date(now + 30 * 60_000).toISOString();
+    const token = await ai.authTokens.create({
+      config: {
+        uses: 1,
+        expireTime,
+        newSessionExpireTime: new Date(now + 2 * 60_000).toISOString(),
+        liveConnectConstraints: { model, config },
+        httpOptions: { apiVersion: "v1alpha" },
+      },
+    });
+    if (!token.name) throw new Error("Token service returned no token");
+    return Response.json({ token: token.name, model, config, expireTime, sparring });
+  } catch (e) {
+    return Response.json({ error: `Could not start a Gemini Live session: ${(e as Error).message}` }, { status: 502 });
+  }
+}

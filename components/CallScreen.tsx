@@ -287,6 +287,14 @@ export function CallScreen({
 
   const start = useCallback(async () => {
     if (phase === "connecting" || phase === "live") return;
+    // Inside the native iPhone app the call runs natively (CallKit), so it
+    // keeps going with the screen locked. The app injects window.apexNative.
+    const native = (window as Window & { apexNative?: { call?: (o: { sparring: boolean }) => void } }).apexNative;
+    if (native?.call) {
+      setRinging(false);
+      native.call({ sparring: sparringRef.current });
+      return;
+    }
     setRinging(false);
     setError(null);
     setNotice(null);

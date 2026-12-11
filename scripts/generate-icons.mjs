@@ -40,8 +40,12 @@ const jobs = [
   // iOS applies its own corner mask, so the touch icon is square and full-bleed.
   { file: "apple-touch-icon.png", size: 180, rounded: false, inset: 0.08 },
   { file: "badge-96.png", size: 96, rounded: false, inset: 0.1 },
+  // Native iPhone app icon (square; iOS masks the corners).
+  { file: "../../ios/APEXMentor/Assets.xcassets/AppIcon.appiconset/icon-1024.png", size: 1024, rounded: false, inset: 0.08, opaque: true },
 ];
 for (const j of jobs) {
-  await sharp(Buffer.from(svg(j))).resize(j.size, j.size).png().toFile(path.join(out, j.file));
+  // Flattened: App Store icons must not have an alpha channel.
+  const img = sharp(Buffer.from(svg(j))).resize(j.size, j.size);
+  await (j.opaque ? img.flatten({ background: "#0a0a0b" }) : img).png().toFile(path.join(out, j.file));
   console.log("wrote", j.file);
 }

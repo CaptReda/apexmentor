@@ -98,6 +98,21 @@ Accounts use Supabase Auth (email + password, confirmed instantly, no email setu
 6. Tap the center mic and allow microphone access when prompted.
 7. Optional: **Settings → Mentor calls**, turn on scheduled calls, pick times and tap **Test call now**. Calls arrive as an "APEX Mentor is calling" notification that opens an Answer/Decline screen. (A native iPhone app with real CallKit ringing is planned; the server side is ready: see `APNS_*` in `.env.example`.)
 
+## 4b. Native iPhone app (real ringing calls + Siri)
+
+[`ios/`](ios) holds a SwiftUI app that shows the same dashboard and adds what a web app can't do:
+
+- **The phone really rings.** Scheduled mentor calls arrive as a VoIP push and ring through CallKit, even when the phone is locked or the app is closed. Answering connects straight to the mentor.
+- **Calls keep going with the screen off.** In the app, the mic button starts a native call instead of a browser one.
+- **Siri.** "Hey Siri, talk to APEX" or "Practice Spanish with APEX". No setup needed.
+
+Setup (once):
+
+1. In the Apple Developer portal, register the App ID `com.apexmentor.app` with **Push Notifications**, and create an APNs key (.p8).
+2. Add `APNS_KEY_P8`, `APNS_KEY_ID`, `APNS_TEAM_ID` and `APNS_BUNDLE_ID` to Netlify (see `.env.example`) and redeploy.
+3. Open `ios/APEXMentor.xcodeproj` in Xcode, sign in under **Settings → Accounts**, plug in the iPhone, pick it as the run destination and press **Run**. Builds run from Xcode use Apple's sandbox push servers; TestFlight/App Store builds use production. The server handles both.
+4. Sign in inside the app. The phone registers for calls automatically. **Settings → Mentor calls → Test call now** should ring it.
+
 ## 5. Using the mentor
 
 Talk naturally. For example:

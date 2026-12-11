@@ -52,7 +52,18 @@ export async function POST(req: Request) {
       },
     });
     if (!token.name) throw new Error("Token service returned no token");
-    return Response.json({ token: token.name, model, config, expireTime, sparring });
+    // `setup` is the raw BidiGenerateContent setup message for clients that
+    // speak the Live WebSocket protocol directly (the native iPhone app).
+    const setup = {
+      model: `models/${model}`,
+      generationConfig: { responseModalities: config.responseModalities, speechConfig: config.speechConfig },
+      systemInstruction: { parts: [{ text: config.systemInstruction as string }] },
+      tools: config.tools,
+      inputAudioTranscription: {},
+      outputAudioTranscription: {},
+      contextWindowCompression: config.contextWindowCompression,
+    };
+    return Response.json({ token: token.name, model, config, setup, expireTime, sparring });
   } catch (e) {
     return Response.json({ error: `Could not start a Gemini Live session: ${(e as Error).message}` }, { status: 502 });
   }

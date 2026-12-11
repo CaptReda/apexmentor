@@ -43,3 +43,8 @@ next-env.d.ts
 
 # Local Netlify folder
 .netlify
+
+# Xcode
+ios/**/xcuserdata/
+ios/build/
+*.xcuserstate

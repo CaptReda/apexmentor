@@ -11,6 +11,21 @@ import { connect } from "node:http2";
 //   APNS_TEAM_ID    your team id
 //   APNS_BUNDLE_ID  the iPhone app's bundle id, e.g. com.yourteam.apexmentor
 
+/**
+ * Accepts the .p8 key however it was pasted: real line breaks, "\n" escapes,
+ * or squashed onto one line by a single-line input. Rebuilds a valid PEM.
+ */
+export function pemKey(raw: string): string {
+  const body = raw
+    .trim()
+    .replace(/^["']|["']$/g, "")
+    .replace(/\\n/g, "\n")
+    .replace(/-----(BEGIN|END) PRIVATE KEY-----/g, "")
+    .replace(/\s+/g, "");
+  const lines = body.match(/.{1,64}/g) ?? [];
+  return `-----BEGIN PRIVATE KEY-----\n${lines.join("\n")}\n-----END PRIVATE KEY-----\n`;
+}
+
 export function apnsConfigured(): boolean {
   return !!(process.env.APNS_KEY_P8 && process.env.APNS_KEY_ID && process.env.APNS_TEAM_ID && process.env.APNS_BUNDLE_ID);
 }
@@ -24,7 +39,7 @@ function providerToken(): string {
   if (cached && Date.now() - cached.at < 50 * 60_000) return cached.jwt;
   const header = b64url(JSON.stringify({ alg: "ES256", kid: process.env.APNS_KEY_ID }));
   const claims = b64url(JSON.stringify({ iss: process.env.APNS_TEAM_ID, iat: Math.floor(Date.now() / 1000) }));
-  const key = process.env.APNS_KEY_P8!.replace(/\\n/g, "\n");
+  const key = pemKey(process.env.APNS_KEY_P8!);
   const sig = createSign("SHA256").update(`${header}.${claims}`).sign({ key, dsaEncoding: "ieee-p1363" });
   cached = { jwt: `${header}.${claims}.${b64url(sig)}`, at: Date.now() };
   return cached.jwt;

@@ -59,7 +59,9 @@ export function buildBriefing(state: AppState, today: ISODate): Briefing {
 
   // ── Headline
   let headline: string;
-  if (off.length) {
+  if (!evals.length && !floors.length) {
+    headline = "Nothing tracked yet. Tap the mic and tell APEX what you're working toward — it will set up your goals.";
+  } else if (off.length) {
     const w = off[0];
     headline = `${off.length} pillar${off.length > 1 ? "s" : ""} off track. ${PILLAR_META[w.goal.kind].short} is ${pts(w.delta)} behind — today is not a maintenance day.`;
   } else if (watch.length) {
@@ -88,7 +90,7 @@ export function buildBriefing(state: AppState, today: ISODate): Briefing {
     const missed = floorChecks(state, today, lastWs).filter((f) => !f.met);
     if (missed.length) callouts.push(`Last week you missed ${missed.map((f) => FLOOR_LABEL[f.key].label.toLowerCase()).join(", ")}. No repeat.`);
   }
-  if (!state.checkins.some((c) => c.date === addDays(today, -1))) callouts.push("No check-in logged yesterday. Unlogged days don't count.");
+  if (evals.length && !state.checkins.some((c) => c.date === addDays(today, -1))) callouts.push("No check-in logged yesterday. Unlogged days don't count.");
 
   // ── Priorities (severity ranked, one per pillar)
   const candidates: Priority[] = [];

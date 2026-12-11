@@ -97,7 +97,29 @@ export interface Settings {
   examPrep: ExamPrep;
   sparringDefault: boolean;
   mentorVoice: string;
+  /** How the mentor should talk — your own instructions, set in Settings or by voice. */
+  mentorStyle: string;
+  /** Facts the mentor should always know about you (school, schedule, preferences). */
+  aboutMe: string;
+  /** Scheduled mentor calls. */
+  callSchedule: CallSchedule;
   updatedAt: ISODateTime;
+}
+
+export interface CallSlot {
+  id: string;
+  /** Local time "HH:MM" in settings.timezone. */
+  time: string;
+  label: string;
+  /** ISO weekdays 1–7 (Mon–Sun). Empty = every day. */
+  days: number[];
+}
+
+export interface CallSchedule {
+  enabled: boolean;
+  slots: CallSlot[];
+  /** Ring when you fall behind (no check-in by evening, a pillar goes OFF TRACK). */
+  nudgeCalls: boolean;
 }
 
 export type Nutrition = "on" | "partial" | "off";

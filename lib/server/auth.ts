@@ -1,32 +1,72 @@
 import "server-only";
 import { timingSafeEqual } from "node:crypto";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { db, supabaseConfigured } from "./db";
 
-// Personal-app access gate. When APEX_ACCESS_KEY is set, every API route
-// requires the matching `x-apex-key` header (the app stores it on-device after
-// you enter it once). This keeps your Gemini quota and data private on a public
-// Vercel URL without a full auth system.
+// Accounts: Supabase Auth (email + password), proxied through these API routes
+// so the browser never needs Supabase keys. Every data route resolves the
+// caller from `Authorization: Bearer <access token>` and scopes all queries to
+// that user id.
+//
+// Without Supabase (local development only) there are no accounts; the old
+// optional APEX_ACCESS_KEY gate protects the Gemini routes instead.
 
-export function accessRequired(): boolean {
-  return !!process.env.APEX_ACCESS_KEY;
+export interface AuthedUser {
+  id: string;
+  email: string;
 }
 
-function safeEqual(a: string, b: string): boolean {
+export function accountsEnabled(): boolean {
+  return supabaseConfigured();
+}
+
+/** Sign-up requires this code when set. Falls back to APEX_ACCESS_KEY so existing deployments stay closed. */
+export function inviteCode(): string | null {
+  return process.env.APEX_INVITE_CODE || process.env.APEX_ACCESS_KEY || null;
+}
+
+export function safeEqual(a: string, b: string): boolean {
   const x = Buffer.from(a);
   const y = Buffer.from(b);
   return x.length === y.length && timingSafeEqual(x, y);
 }
 
-export function hasAccess(req: Request): boolean {
-  const key = process.env.APEX_ACCESS_KEY;
-  if (!key) return true;
-  const given = req.headers.get("x-apex-key") ?? "";
-  return safeEqual(given, key);
+/** A fresh client for auth calls, so a signed-in session never leaks into the shared service client. */
+export function authClient(): SupabaseClient {
+  return createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
 }
 
-/** Returns a 401 Response when access is denied, otherwise null. */
-export function guard(req: Request): Response | null {
-  if (hasAccess(req)) return null;
-  return Response.json({ error: "unauthorized" }, { status: 401 });
+function bearer(req: Request): string {
+  const h = req.headers.get("authorization") ?? "";
+  return h.startsWith("Bearer ") ? h.slice(7).trim() : "";
+}
+
+export async function userFromRequest(req: Request): Promise<AuthedUser | null> {
+  if (!accountsEnabled()) {
+    const key = process.env.APEX_ACCESS_KEY;
+    if (key && !safeEqual(req.headers.get("x-apex-key") ?? "", key)) return null;
+    return { id: "local", email: "" };
+  }
+  const token = bearer(req);
+  if (!token) return null;
+  // getClaims verifies the JWT signature locally (asymmetric keys) or via the Auth server.
+  // A malformed token throws instead of returning an error: treat both as signed out.
+  try {
+    const { data, error } = await db().auth.getClaims(token);
+    const sub = data?.claims?.sub;
+    if (error || typeof sub !== "string" || !sub) return null;
+    return { id: sub, email: typeof data?.claims?.email === "string" ? data.claims.email : "" };
+  } catch {
+    return null;
+  }
+}
+
+/** Resolves the signed-in user, or a 401 Response. */
+export async function requireUser(req: Request): Promise<AuthedUser | Response> {
+  const user = await userFromRequest(req);
+  return user ?? Response.json({ error: "Sign in required" }, { status: 401 });
 }
 
 export function cronAuthorized(req: Request): boolean {

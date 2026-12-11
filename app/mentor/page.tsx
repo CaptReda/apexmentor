@@ -6,7 +6,7 @@ import { CallScreen } from "@/components/CallScreen";
 
 function Mentor() {
   const params = useSearchParams();
-  return <CallScreen initialSparring={params.get("sparring") === "1"} />;
+  return <CallScreen key={params.get("incoming") ?? "manual"} initialSparring={params.get("sparring") === "1"} incomingId={params.get("incoming")} />;
 }
 
 export default function MentorPage() {

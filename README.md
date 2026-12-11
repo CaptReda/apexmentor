@@ -1,6 +1,6 @@
 # APEX Mentor
 
-A personal executive command center and live AI voice mentor, built as an installable iPhone PWA. It tracks Step 1, Pediatrics, body composition, Spanish and CV goals against three horizons (Apr 1, Sep 1, Dec 31 2027). It also judges your pace without mercy, and it lets you log your day by talking.
+A personal executive command center and live AI voice mentor, built as an installable iPhone PWA. Each person signs up for their own account, which starts empty: you tell the mentor your goals and deadlines out loud and it sets everything up. Built-in trackers cover Step 1, Pediatrics, body composition, Spanish and CV/courses, and any other goal can be tracked by %. It judges your pace without mercy, lets you run the whole app by talking, and can call you on a schedule.
 
 - **Command Center.** Live countdowns, the Mentor Directive with 2–3 non-negotiables, a 6-pillar grid (rings or radar), a 30-second check-in, Standard/Heavy week floors and an activity feed.
 - **Trackers.**
@@ -8,11 +8,12 @@ A personal executive command center and live AI voice mentor, built as an instal
   - Body: workouts vs target, weight/BF chart, PRs, nutrition strip.
   - Spanish Lab: streak, CEFR ladder, session log.
   - Courses/CV kanban.
-- **Mentor.** A Gemini Live voice call that sees your whole dashboard and logs what you say through 14 tools. It has Spanish Sparring Mode, a transcript drawer and an action log.
+- **Mentor.** A Gemini Live voice call that sees your whole dashboard and can change anything in the app through 24 tools: log, edit and delete entries; create, change, archive and delete goals; set floors and targets; manage subjects and courses; change its own personality, voice and memory; and set when it calls you. It has Spanish Sparring Mode, a transcript drawer and an action log.
+- **Scheduled calls.** Pick call times (or say "call me at 7 every weekday"). Your phone gets an incoming call from APEX; the mentor opens with why it's calling. Unanswered calls are logged as missed. Optional surprise call at 7:30 PM when you're slipping.
 - **Audit.** A one-tap weekly report with a score and grade, wins, missed floors, pace deltas and next week's focus. Copy or share it as Markdown.
 - **Notifications.** A morning directive, plus an evening nudge only when your check-in is missing or floors are slipping.
 
-The app is fully usable with **zero configuration**. Data lives in the browser's localStorage, seeded with a realistic December 2026 baseline. Each environment block you add switches on one capability.
+Without Supabase the app runs in **local mode**: no accounts, data in the browser only. With Supabase it has **accounts**: email + password, every account starts from scratch, and data syncs across devices. Each environment block you add switches on one capability.
 
 ---
 
@@ -26,7 +27,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Open http://localhost:3000. The dashboard is live immediately from seed data. Use **Settings → Data → Reset to demo baseline** any time.
+Open http://localhost:3000. Without Supabase you land straight in an empty local dashboard. **Settings → Data → Erase all my data** starts over any time.
 
 To try the voice mentor locally, put your key in `.env.local` and restart:
 
@@ -41,13 +42,14 @@ Chrome and Safari allow microphone access on `localhost`. From a phone on your L
 Without Supabase your data stays on one device. With it, every device syncs, and the mentor's tool calls persist server-side.
 
 1. Create a free project at https://supabase.com.
-2. Open **SQL Editor → New query**, paste all of [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql), and click **Run**. If you use the Supabase CLI, `supabase db push` does the same.
+2. Open **SQL Editor → New query**, paste all of [`supabase/migrations/0001_init.sql`](supabase/migrations/0001_init.sql), and click **Run**. Then do the same with [`supabase/migrations/0002_accounts.sql`](supabase/migrations/0002_accounts.sql), which adds accounts, the mentor persona and scheduled calls. If you use the Supabase CLI, `supabase db push` runs both.
+   > `0002` deletes any rows created before accounts existed, so every account starts empty.
 3. Go to **Project Settings → API** and copy:
    - the Project URL into `SUPABASE_URL`;
    - the `service_role` secret into `SUPABASE_SERVICE_ROLE_KEY`. It is only ever used on the server.
-4. Restart `npm run dev`. The header pill changes from **Local** to **Synced**. On first boot the app uploads your current local data. After that, Supabase is the source of truth and each device caches locally.
+4. Restart `npm run dev`. You now get a **Create your account** screen. Sign up, and the header pill shows **Synced**. Supabase is the source of truth and each device caches your account locally.
 
-Every table has Row Level Security on with no policies, so the public anon key cannot read anything.
+Accounts use Supabase Auth (email + password, confirmed instantly, no email setup needed). The server scopes every query to the signed-in user. Every table has Row Level Security on with no policies, so the public keys cannot read anything. Deleting an account (Settings → Account) deletes all of its rows.
 
 ## 3. Deploy to Netlify
 
@@ -60,15 +62,17 @@ Every table has Row Level Security on with no policies, so the public anon key c
    | `GEMINI_API_KEY` | Voice mentor |
    | `GEMINI_LIVE_MODEL` | Optional. Overrides `gemini-3.8-live` |
    | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Cloud sync, push |
-   | `APEX_ACCESS_KEY` | **Lock the deployment.** Set this. |
+   | `APEX_INVITE_CODE` | **Invite-only sign-up.** Set this. |
    | `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | Push notifications |
    | `CRON_SECRET` | Scheduled briefings |
 
-4. Click **Deploy**. Open the `*.netlify.app` URL, enter your access key once, and you're in.
+4. Click **Deploy**. Open the `*.netlify.app` URL and create your account with the invite code.
 
-> **Vercel works too.** [`vercel.json`](vercel.json) holds the equivalent cron config, so importing the repo at https://vercel.com/new also works. Some networks block `*.vercel.app`, which is why Netlify is the default here.
+> **Vercel works too.** [`vercel.json`](vercel.json) holds the briefing cron config, so importing the repo at https://vercel.com/new also works. Scheduled mentor calls need a 5-minute cron, which Vercel's free plan doesn't allow, so calls only run on Netlify. Some networks block `*.vercel.app`, which is why Netlify is the default here.
 
-> **Set `APEX_ACCESS_KEY`.** Without it, anyone who finds your URL can read your dashboard and spend your Gemini quota. Generate one with `openssl rand -base64 32`.
+> **Set `APEX_INVITE_CODE`.** Without it, anyone who finds your URL can create an account and spend your Gemini quota. Generate one with `openssl rand -base64 18` and share it only with people you want to let in. Each person's data is private to their account.
+>
+> **Netlify site protection must be off** (Site configuration → Access & security → Visitor access → No protection). It puts a Netlify login in front of every page, which blocks the app, push and the scheduled functions.
 
 ### Push notifications
 
@@ -92,6 +96,7 @@ Every table has Row Level Security on with no policies, so the public anon key c
 4. Go to **Settings → Notifications → Enable daily briefings** and allow notifications. iOS only allows web push for Home Screen apps on iOS 16.4 or later, so this must be done from the installed app.
 5. Tap **Send briefing now** to confirm delivery.
 6. Tap the center mic and allow microphone access when prompted.
+7. Optional: **Settings → Mentor calls**, turn on scheduled calls, pick times and tap **Test call now**. Calls arrive as an "APEX Mentor is calling" notification that opens an Answer/Decline screen. (A native iPhone app with real CallKit ringing is planned; the server side is ready: see `APNS_*` in `.env.example`.)
 
 ## 5. Using the mentor
 
@@ -101,6 +106,10 @@ Talk naturally. For example:
 - "Gym done, legs. Weighed 191 at 21% this morning."
 - "Forty questions, sixty-eight percent. Heavy shift week, I'm on nights."
 - "New goal: submit the case report by March 15."
+- "Delete yesterday's workout, I logged it twice." / "That weigh-in was 90.8, not 91.2."
+- "Drop the Spanish goal." / "Push the Step 1 deadline to October."
+- "Be calmer with me, and remember I train at 6am."
+- "Call me every weekday at 7."
 - "Let's switch to Spanish."
 
 Each tool call shows in the action log and updates the dashboard live. When the call ends, the transcript and actions are saved under **Recent calls**. Spanish Sparring Mode can be the default (Settings) or toggled mid-call; launching from the Spanish Lab starts in sparring mode.
@@ -152,9 +161,13 @@ app/
     mentor/tools           executes a mentor tool call, persists the diff
     push/subscribe         save/remove a device's push subscription
     push/send-now          send the current briefing to every device
-    cron/briefing          scheduled briefing: morning directive / evening nudge
+    cron/briefing          scheduled briefing: morning directive / evening nudge (all accounts)
+    cron/calls             every 5 min: dial due scheduled calls, log missed ones
+    auth                   sign up / sign in / refresh (Supabase Auth)
+    account                change password, erase data, delete account
+    calls                  answer a call, register the iPhone app, test call
 lib/
-  types.ts  seed.ts  dates.ts  horizons.ts
+  types.ts  empty.ts  dates.ts  horizons.ts
   pace.ts                  progress formulas, pace engine, floors, streaks
   directive.ts             Mentor Directive + notification copy
   audit.ts                 weekly audit + Markdown
@@ -164,9 +177,9 @@ lib/
   store.tsx                client store: localStorage + diff sync
   sync.ts                  reference-equality diff → minimal upserts
   client/audio.ts          mic capture (16 kHz PCM worklet) + 24 kHz playback
-  server/                  Supabase, auth, push, validation (server-only)
+  server/                  Supabase, auth, push, calls, APNs, validation (server-only)
 public/sw.js               offline shell + push handler
-netlify/functions/         scheduled briefings (Netlify)
+netlify/functions/         scheduled briefings + call dialer (Netlify)
 supabase/migrations/       SQL schema
 ```
 
@@ -177,7 +190,8 @@ The key design choices:
 - **Secrets never reach the browser.**
   - The Gemini key mints single-use tokens, locked to the model and to a config that the server builds.
   - The Supabase key is service-role and used on the server only.
-  - Every API route honours `APEX_ACCESS_KEY`.
+  - Every data route requires a signed-in session and only ever touches that user's rows.
+  - Cron routes require `CRON_SECRET`.
 
 ## Scripts
 

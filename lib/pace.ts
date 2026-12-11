@@ -399,7 +399,8 @@ export function floorChecks(state: AppState, today: ISODate, ws: ISODate = weekS
   const floors = floorsFor(state.settings, ws);
   const isCurrent = ws === weekStart(today);
   const dayFrac = isCurrent ? isoWeekday(today) / 7 : 1;
-  return (Object.keys(floors) as (keyof Floors)[]).map((key) => {
+  // A floor of 0 means "not tracked" — new accounts start with none.
+  return (Object.keys(floors) as (keyof Floors)[]).filter((key) => floors[key] > 0).map((key) => {
     const floor = floors[key];
     const actual = totals[key];
     const proRated = floor * dayFrac;
@@ -441,13 +442,15 @@ export function streaks(state: AppState, today: ISODate) {
   let workoutWeeks = 0;
   for (let i = 0; i < 104; i++) {
     const t = weekTotals(state, wk);
-    if (t.workouts >= floorsFor(state.settings, wk).workouts) {
+    const floor = floorsFor(state.settings, wk).workouts;
+    if (floor > 0 && t.workouts >= floor) {
       workoutWeeks++;
       wk = addDays(wk, -7);
     } else break;
   }
   const curTotals = weekTotals(state, weekStart(today));
-  if (curTotals.workouts >= floorsFor(state.settings, weekStart(today)).workouts) workoutWeeks++;
+  const curFloor = floorsFor(state.settings, weekStart(today)).workouts;
+  if (curFloor > 0 && curTotals.workouts >= curFloor) workoutWeeks++;
 
   return {
     spanish: dayStreak(spanishDays, today),

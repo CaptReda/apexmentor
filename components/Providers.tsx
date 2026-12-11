@@ -3,7 +3,7 @@
 import { useEffect, type ReactNode } from "react";
 import { StoreProvider } from "@/lib/store";
 import { BottomNav } from "./BottomNav";
-import { LockScreen } from "./LockScreen";
+import { AuthScreen } from "./AuthScreen";
 
 function Splash() {
   return (
@@ -31,7 +31,7 @@ function ServiceWorkerRegistrar() {
 
 export function Providers({ children }: { children: ReactNode }) {
   return (
-    <StoreProvider fallback={<Splash />} locked={({ onUnlock }) => <LockScreen onUnlock={onUnlock} />}>
+    <StoreProvider fallback={<Splash />} auth={({ health, onAuthed }) => <AuthScreen health={health} onAuthed={onAuthed} />}>
       <ServiceWorkerRegistrar />
       <main className="pb-nav mx-auto w-full max-w-[520px] px-4">{children}</main>
       <BottomNav />

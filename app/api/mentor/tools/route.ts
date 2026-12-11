@@ -1,4 +1,4 @@
-import { guard } from "@/lib/server/auth";
+import { requireUser } from "@/lib/server/auth";
 import { applyDiff, supabaseConfigured } from "@/lib/server/db";
 import { parseClientState, parseToday } from "@/lib/server/validate";
 import { diffState, isEmptyDiff } from "@/lib/sync";
@@ -9,8 +9,8 @@ import { TOOL_NAMES, applyTool } from "@/lib/tools";
 // Supabase (when configured), and returns the new state to the call screen.
 
 export async function POST(req: Request) {
-  const denied = guard(req);
-  if (denied) return denied;
+  const user = await requireUser(req);
+  if (user instanceof Response) return user;
   const body = (await req.json().catch(() => null)) as { name?: unknown; args?: unknown; state?: unknown; today?: unknown } | null;
   const name = typeof body?.name === "string" ? body.name : "";
   if (!TOOL_NAMES.includes(name)) return Response.json({ error: `Unknown tool ${name}` }, { status: 400 });
@@ -20,11 +20,11 @@ export async function POST(req: Request) {
 
   const result = applyTool(state, name, body?.args ?? {}, today);
   let persisted = false;
-  if (result.ok && supabaseConfigured()) {
+  if (result.ok && supabaseConfigured() && user.id !== "local") {
     const diff = diffState(state, result.state);
     if (!isEmptyDiff(diff)) {
       try {
-        await applyDiff(diff);
+        await applyDiff(user.id, diff);
         persisted = true;
       } catch (e) {
         // The client still adopts the new state and its sync loop retries.

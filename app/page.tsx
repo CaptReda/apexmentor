@@ -32,7 +32,8 @@ export default function CommandCenter() {
         <div>
           <Eyebrow className="mb-1">{fmtLong(today)}</Eyebrow>
           <h1 className="text-[28px] font-semibold leading-none tracking-[-0.02em]">
-            {greeting()}, {state.settings.displayName}.
+            {greeting()}
+            {state.settings.displayName ? `, ${state.settings.displayName}` : ""}.
           </h1>
         </div>
         <div

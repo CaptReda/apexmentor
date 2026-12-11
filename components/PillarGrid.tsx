@@ -5,7 +5,7 @@ import { useState } from "react";
 import { PolarAngleAxis, PolarGrid, PolarRadiusAxis, Radar, RadarChart, ResponsiveContainer } from "recharts";
 import { PILLAR_META, type GoalEval } from "@/lib/pace";
 import type { GoalKind } from "@/lib/types";
-import { Delta, Ring, Segmented, StatusBadge, STATUS_COLOR } from "./ui";
+import { Delta, EmptyState, Ring, Segmented, StatusBadge, STATUS_COLOR } from "./ui";
 
 export const TAB_FOR_KIND: Record<GoalKind, string> = {
   peds: "/trackers?tab=peds",
@@ -20,6 +20,12 @@ export const TAB_FOR_KIND: Record<GoalKind, string> = {
 export function PillarGrid({ evals }: { evals: GoalEval[] }) {
   const router = useRouter();
   const [view, setView] = useState<"rings" | "radar">("rings");
+  if (!evals.length)
+    return (
+      <EmptyState>
+        Your goals show up here with live pace: progress vs where you need to be by today. Tap the mic and tell APEX your goals, or add them in Settings.
+      </EmptyState>
+    );
   return (
     <div>
       <div className="mb-3 flex items-center justify-between px-1">

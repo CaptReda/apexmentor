@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { HORIZONS } from "@/lib/horizons";
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { horizonsFromGoals } from "@/lib/horizons";
+import { useStore } from "@/lib/store";
 
 function parts(targetISO: string, now: number) {
   const [y, m, d] = targetISO.split("-").map(Number);
@@ -19,9 +21,17 @@ export function Countdowns() {
     const iv = setInterval(() => setNow(Date.now()), 20_000);
     return () => clearInterval(iv);
   }, []);
+  const { state, today } = useStore();
+  const horizons = useMemo(() => horizonsFromGoals(state.goals, today), [state.goals, today]);
+  if (!horizons.length)
+    return (
+      <Link href="/settings#goals" className="card block px-4 py-3.5 text-[13px] text-mute" style={{ borderRadius: 18 }}>
+        <span className="font-medium text-fg">No deadlines yet.</span> Add a goal, or tap the mic and tell APEX what you&apos;re working toward.
+      </Link>
+    );
   return (
     <div className="scroll-x -mx-4 flex gap-2.5 px-4 pb-1">
-      {HORIZONS.map((h, i) => {
+      {horizons.map((h, i) => {
         const p = parts(h.date, now);
         return (
           <div key={h.id} className="card min-w-[150px] flex-1 px-3.5 py-3" style={{ borderRadius: 18 }}>

@@ -28,23 +28,28 @@ export interface PushPayload {
   body: string;
   url?: string;
   tag?: string;
+  /** Keep the notification on screen until tapped (incoming calls). */
+  requireInteraction?: boolean;
 }
 
-/** Sends to every stored subscription; prunes ones the push service has expired. */
-export async function sendToAll(payload: PushPayload): Promise<{ sent: number; pruned: number }> {
+/** Sends to every device of one account; prunes subscriptions the push service has expired. */
+export async function sendToUser(userId: string, payload: PushPayload): Promise<{ sent: number; pruned: number }> {
   ensure();
-  const subs = await listPushSubscriptions();
+  const subs = await listPushSubscriptions(userId);
   let sent = 0;
   let pruned = 0;
   await Promise.all(
     subs.map(async (s) => {
       try {
-        await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify(payload), { TTL: 60 * 60 * 6 });
+        await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys }, JSON.stringify(payload), {
+          TTL: payload.requireInteraction ? 60 * 10 : 60 * 60 * 6,
+          urgency: payload.requireInteraction ? "high" : "normal",
+        });
         sent++;
       } catch (e) {
         const code = (e as { statusCode?: number }).statusCode;
         if (code === 404 || code === 410) {
-          await deletePushSubscription(s.endpoint);
+          await deletePushSubscription(s.endpoint, userId);
           pruned++;
         }
       }

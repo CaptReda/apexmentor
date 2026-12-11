@@ -5,6 +5,7 @@ import {
   STUDY_STATUS_LABEL,
   type ActivityEvent,
   type AppState,
+  type CollectionKey,
   type BodyMetric,
   type Course,
   type DailyCheckin,
@@ -59,7 +60,12 @@ export type Action =
   | { type: "call/save"; call: MentorCall }
   | { type: "snapshot/take"; date: ISODate }
   | { type: "activity/log"; event: Omit<ActivityEvent, "id" | "at"> }
+  | { type: "record/update"; key: EditableKey; id: string; patch: Record<string, unknown>; label?: string }
+  | { type: "record/remove"; key: EditableKey; id: string; label?: string }
   | { type: "state/replace"; state: AppState };
+
+/** Collections the user (or the mentor) may edit/delete record by record. */
+export type EditableKey = Exclude<CollectionKey, "activity" | "snapshots" | "calls">;
 
 export interface ActionContext {
   today: ISODate;
@@ -369,6 +375,25 @@ export function reduce(state: AppState, action: Action, ctx: ActionContext): App
 
     case "activity/log":
       return log(state, ctx, action.event.pillar, action.event.kind, action.event.text);
+
+    case "record/update": {
+      const list = state[action.key] as unknown as { id: string }[];
+      if (!list.some((r) => r.id === action.id)) return state;
+      const { id: _ignored, ...patch } = action.patch;
+      void _ignored;
+      const next = list.map((r) => (r.id === action.id ? { ...r, ...patch } : r));
+      const updated = { ...state, [action.key]: next } as AppState;
+      return action.label ? log(updated, ctx, "system", "log", `Edited ${action.label}`) : updated;
+    }
+
+    case "record/remove": {
+      const list = state[action.key] as unknown as { id: string }[];
+      if (!list.some((r) => r.id === action.id)) return state;
+      const removed = { ...state, [action.key]: list.filter((r) => r.id !== action.id) } as AppState;
+      // Deleting a goal also drops its trend history.
+      if (action.key === "goals") removed.snapshots = state.snapshots.filter((x) => x.goalId !== action.id);
+      return action.label ? log(removed, ctx, "system", "system", `Deleted ${action.label}`) : removed;
+    }
   }
 }
 

@@ -1,5 +1,5 @@
 /* APEX Mentor service worker: offline shell, static caching and push briefings. */
-const VERSION = "apex-v1";
+const VERSION = "apex-v2";
 const SHELL = `${VERSION}-shell`;
 const STATIC = `${VERSION}-static`;
 const PRECACHE = ["/", "/trackers", "/audit", "/settings", "/mentor", "/manifest.webmanifest", "/icons/icon-192.png", "/icons/apple-touch-icon.png"];
@@ -79,6 +79,8 @@ self.addEventListener("push", (event) => {
       renotify: true,
       icon: "/icons/icon-192.png",
       badge: "/icons/badge-96.png",
+      requireInteraction: !!data.requireInteraction,
+      vibrate: data.requireInteraction ? [400, 200, 400, 200, 400] : undefined,
       data: { url: data.url || "/" },
     }),
   );

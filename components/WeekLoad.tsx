@@ -43,6 +43,11 @@ export function WeekLoad({ floors, heavy }: { floors: FloorCheck[]; heavy: boole
       </div>
 
       <div className="mt-4 space-y-3.5">
+        {!floors.length && (
+          <p className="text-[12.5px] leading-relaxed text-mute">
+            No weekly minimums set. Tell APEX what you&apos;ll commit to each week (study blocks, workouts, Spanish minutes, nutrition days) or set them in Settings.
+          </p>
+        )}
         {floors.map((f) => {
           const meta = FLOOR_LABEL[f.key];
           const pct = f.floor ? (f.actual / f.floor) * 100 : 100;

@@ -1,6 +1,6 @@
 import { GoogleGenAI, Modality, type FunctionDeclaration, type LiveConnectConfig } from "@google/genai";
 import { buildSystemInstruction } from "@/lib/mentor-context";
-import { guard } from "@/lib/server/auth";
+import { requireUser } from "@/lib/server/auth";
 import { parseClientState, parseToday } from "@/lib/server/validate";
 import { MENTOR_TOOL_DECLARATIONS } from "@/lib/tools";
 
@@ -11,12 +11,12 @@ import { MENTOR_TOOL_DECLARATIONS } from "@/lib/tools";
 const VOICES = new Set(["Orus", "Charon", "Fenrir", "Puck", "Kore", "Aoede", "Leda", "Zephyr"]);
 
 export async function POST(req: Request) {
-  const denied = guard(req);
-  if (denied) return denied;
+  const user = await requireUser(req);
+  if (user instanceof Response) return user;
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return Response.json({ error: "GEMINI_API_KEY is not configured on the server." }, { status: 503 });
 
-  const body = (await req.json().catch(() => null)) as { state?: unknown; today?: unknown; sparring?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { state?: unknown; today?: unknown; sparring?: unknown; incoming?: unknown } | null;
   const state = parseClientState(body?.state);
   const today = parseToday(body?.today);
   if (!state || !today) return Response.json({ error: "Invalid state payload" }, { status: 400 });
@@ -24,10 +24,13 @@ export async function POST(req: Request) {
   const model = process.env.GEMINI_LIVE_MODEL || "gemini-3.8-live";
   const voiceName = VOICES.has(state.settings.mentorVoice) ? state.settings.mentorVoice : process.env.GEMINI_VOICE || "Orus";
   const sparring = body?.sparring === true;
+  const inc = body?.incoming as { label?: unknown; reason?: unknown } | null | undefined;
+  const incoming =
+    inc && typeof inc.label === "string" && typeof inc.reason === "string" ? { label: inc.label.slice(0, 80), reason: inc.reason.slice(0, 400) } : null;
 
   const config: LiveConnectConfig = {
     responseModalities: [Modality.AUDIO],
-    systemInstruction: buildSystemInstruction(state, today, { sparring }),
+    systemInstruction: buildSystemInstruction(state, today, { sparring, incoming }),
     tools: [{ functionDeclarations: MENTOR_TOOL_DECLARATIONS as unknown as FunctionDeclaration[] }],
     speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
     inputAudioTranscription: {},

@@ -23,7 +23,7 @@ export function MentorBriefing({ briefing }: { briefing: Briefing }) {
       <div className="pointer-events-none absolute -right-16 -top-20 h-52 w-52 rounded-full blur-3xl" style={{ background: `color-mix(in srgb, ${tone} 16%, transparent)` }} />
       <div className="relative flex items-center justify-between">
         <div className="text-[10.5px] font-semibold uppercase tracking-[0.16em] text-dim">Mentor Directive · Wk of {fmtShort(weekStart(today))}</div>
-        <StatusBadge status={briefing.tone} />
+        {(briefing.evals.length > 0 || briefing.floors.length > 0) && <StatusBadge status={briefing.tone} />}
       </div>
 
       {d && (

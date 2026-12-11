@@ -73,7 +73,7 @@ export default function AuditPage() {
             Week of {fmtShort(audit.weekStart)} – {fmtShort(audit.weekEnd)}
           </h2>
           <p className="mt-1.5 text-[13.5px] leading-relaxed text-mute">
-            Wins, missed floors, pace deltas vs your April, September and December deadlines, and next week&apos;s focus — ready to paste into any AI coaching chat.
+            Wins, missed floors, pace deltas vs your goal deadlines, and next week&apos;s focus — ready to paste into any AI coaching chat.
           </p>
           <PrimaryButton className="mt-5" onClick={generate}>
             Generate Weekly Audit

@@ -5,6 +5,10 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  # These env vars hold non-secret values that legitimately appear in the code or
+  # bundle (default model/voice names; the VAPID *public* key is meant to ship to
+  # browsers). Real secrets stay scanned.
+  SECRETS_SCAN_OMIT_KEYS = "GEMINI_LIVE_MODEL,GEMINI_VOICE,NEXT_PUBLIC_VAPID_PUBLIC_KEY"
 
 # Scheduled briefings live in netlify/functions/briefing-*.mts (UTC schedules).
 
